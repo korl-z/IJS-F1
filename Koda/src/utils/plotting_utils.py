@@ -756,7 +756,7 @@ def plot_multi(
 
 def plot_cmap(
     x, y, z, label, cmap=cmaps.lipari, norm=None,
-    pt=None, name=None, xlabel=r"$T_1/T_c$", ylabel=r"$T_2/T_c$",
+    pt=None, name=None, xlabel=r"$T_1/T_c$", ylabel=r"$T_2/T_c$", save_path=False
 ):
     pt = Plotter() if pt is None else pt
 
@@ -765,6 +765,8 @@ def plot_cmap(
         p.colorbar(im, label, ax=p.ax)
         format_ax(p.ax, x=x, xlabel=xlabel, ylabel=ylabel, grid=False)
 
+    if save_path is not None: 
+        p.fig.savefig(Path(save_path), bbox_inches="tight")
     return p.fig, p.ax
 
 

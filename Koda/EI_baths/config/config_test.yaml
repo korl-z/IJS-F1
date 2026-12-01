@@ -1,6 +1,6 @@
 model:
   nk:
-    scan: 20
+    scan: 35
     reference: 20
 
   band:
@@ -11,7 +11,7 @@ model:
       tb: -1.0
 
   mean_field:
-    v: 4.4
+    v: 7.8
     n: 1.0
     uh: null
 
@@ -24,7 +24,7 @@ equilibrium:
 
   solve:
     mix: [0.15, 0.15]
-    tol: 1.0e-10
+    tol: 1.0e-4
     nmax: 20000
     chk: 20
     prog: false
@@ -39,9 +39,9 @@ equilibrium:
 
 scan:
   temperature:
-    nt: 10
+    nt: 20
     min_ratio: 0.01
-    max_ratio: 3.0
+    max_ratio: 5.0
 
   continuation:
     d_floor_frac: 0.1
@@ -60,8 +60,15 @@ open_system:
     td: 0.3
     tm: 0.3
     tol: 1.0e-4
-    nmax: 30000
+    nmax: 20000
     chk: 20
+    prog: false
+
+  solvefixed:
+    mix: [0.25, 0.25, 0.25]
+    tol: 1.0e-4
+    nmax: 20000
+    chk: 100
     prog: false
 
 ratio_sweep:

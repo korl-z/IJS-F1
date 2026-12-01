@@ -1,28 +1,28 @@
 model:
-  nk: 60
+  nk: 15
   nt: 30
 
   band:
     name: tb_2d
     pars:
-      gap: 4.0
+      gap: 2.0
       ta: 1.
       tb: -1.
 
   mean_field:
-    v: 4.0 # 8.347260206186296
+    v: 4.4 # 8.347260206186296
     n: 1.0
     uh: null
 
 equilibrium:
   initial:
-    t: 0.00
+    t: 0.0
     d: 1.0
     m: 0.0
 
   solve:
     mix: [0.15, 0.15]
-    tol: 1.0e-10
+    tol: 1.0e-4
     nmax: 20000
     chk: 20
     prog: false

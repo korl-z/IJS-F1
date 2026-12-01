@@ -77,9 +77,13 @@ def scan_maps(bd, p, eq, op, ta, d0, m0, mu):
         n, d, m = se.n.copy(), se.d, se.m
 
         for i in tqdm_bar(range(j, nt), desc="T1", leave=False):
-            st = ej.solve_open(
+            # st = ej.solve_open(
+            #     bd, p, n, make_baths(ta[i], t2, bp),
+            #     d=d, m=m, **op["solve"],
+            # )            
+            st = ej.solve_fixed(
                 bd, p, n, make_baths(ta[i], t2, bp),
-                d=d, m=m, **op["solve"],
+                d=d, m=m, **op["solvefixed"],
             )
             gp = gap_info(bd, st.st)
 
@@ -107,23 +111,25 @@ def scan_maps(bd, p, eq, op, ta, d0, m0, mu):
         "converged": ok,
     }
 
+import matplotlib.pyplot as plt
+FIG_PATH = "/home/kzeleznikar/IJS-F1/Notes/latex/figures/"
 
 def plot_maps(pt, tn, z, d0):
     """save cmaps"""
     maps = (
-        ("gap_map", z["delta"] / d0, r"$\Delta/\Delta_0$", cmaps.lipari),
-        ("hartree_gap_map", z["hartree"] / d0,
-         r"$G^{\mathrm{H}}(\Gamma)/\Delta_0$", cmaps.bubblegum),
-        ("diagonal_gap_map", z["diag"] / d0,
-         r"$G^{\mathrm{diag}}(\Gamma)/\Delta_0$", cmaps.batlow),
-        ("indirect_gap_map", z["indirect"] / (2.0 * d0),
+        ("gap_map_BECpw", z["delta"] / d0, r"$\Delta/\Delta_0$", cmaps.lipari),
+        ("hartree_gap_map_BECpw", z["hartree"] / d0,
+         r"$E^{\mathrm{H}}_g/\Delta_0$", cmaps.bubblegum),
+        # ("diagonal_gap_map", z["diag"] / d0,
+        #  r"$G^{\mathrm{diag}}(\Gamma)/\Delta_0$", cmaps.batlow),
+        ("indirect_gap_map_BECpw", z["indirect"] / (2.0 * d0),
          r"$G_{\mathrm{ind}}^{\mathrm{diag}}/(2\Delta_0)$", cmaps.amethyst),
-        ("imbalance_map", z["m"],
+        ("imbalance_map_BECpw", z["m"],
          r"$(n_a-n_b)$", cmaps.gem),
     )
 
     for name, val, label, cmap in tqdm_bar(maps, desc="Saving maps"):
-        plot_cmap(tn, tn, val, label, cmap=cmap, pt=pt, name=name)
+        plot_cmap(tn, tn, val, label, cmap=cmap, pt=pt, name=name, save_path=FIG_PATH + name + ".pdf")
 
 
 def save_data(run, tn, z, d0, tc):
