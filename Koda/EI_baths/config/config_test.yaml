@@ -1,6 +1,6 @@
 model:
   nk:
-    scan: 35
+    scan: 15
     reference: 20
 
   band:
@@ -39,7 +39,7 @@ equilibrium:
 
 scan:
   temperature:
-    nt: 20
+    nt: 100
     min_ratio: 0.01
     max_ratio: 5.0
 
