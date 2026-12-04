@@ -129,7 +129,8 @@ def plot_maps(pt, tn, z, d0):
     )
 
     for name, val, label, cmap in tqdm_bar(maps, desc="Saving maps"):
-        plot_cmap(tn, tn, val, label, cmap=cmap, pt=pt, name=name, save_path=FIG_PATH + name + ".pdf")
+        # plot_cmap(tn, tn, val, label, cmap=cmap, pt=pt, name=name, save_path=FIG_PATH + name + ".pdf")
+        plot_cmap(tn, tn, val, label, cmap=cmap, pt=pt)
 
 
 def save_data(run, tn, z, d0, tc):
