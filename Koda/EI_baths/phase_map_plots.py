@@ -117,14 +117,14 @@ FIG_PATH = "/home/kzeleznikar/IJS-F1/Notes/latex/figures/"
 def plot_maps(pt, tn, z, d0):
     """save cmaps"""
     maps = (
-        ("gap_map_BECp2", z["delta"] / d0, r"$\Delta/\Delta_0$", cmaps.lipari),
-        ("hartree_gap_map_BECp2", z["hartree"] / d0,
+        ("gap_map_BECp", z["delta"] / d0, r"$\Delta/\Delta_0$", cmaps.lipari),
+        ("hartree_gap_map_BECp", z["hartree"] / d0,
          r"$E^{\mathrm{H}}_g/\Delta_0$", cmaps.bubblegum),
         # ("diagonal_gap_map", z["diag"] / d0,
         #  r"$G^{\mathrm{diag}}(\Gamma)/\Delta_0$", cmaps.batlow),
-        ("indirect_gap_map_BECp2", z["indirect"] / (2.0 * d0),
+        ("indirect_gap_map_BECp", z["indirect"] / (2.0 * d0),
          r"$G_{\mathrm{ind}}^{\mathrm{diag}}/(2\Delta_0)$", cmaps.amethyst),
-        ("imbalance_map_BECp2", z["m"],
+        ("imbalance_map_BECp", z["m"],
          r"$(n_a-n_b)$", cmaps.gem),
     )
 

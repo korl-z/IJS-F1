@@ -100,9 +100,19 @@ vprasanja/opazke:
 
 ~~-dodaj fononi rates analiticno~~
 
-\-preglej tocno, kak je scaling za fonon/foton coupling
+\-~~preglej tocno, kak je scaling za fonon/foton coupling~~
 
-\-plot Gamma ph, phot vs xi v okolici k=0 in v okolici E\_f (xi = 0) za BCS case in primerjaj ratios.  -> looks like da so rates independent of u v tem rezimu za velik n\_k, torej lah sam n(s) plotas 
+\-~~plot Gamma ph, phot vs xi v okolici k=0 in v okolici E\_f (xi = 0) za BCS case in primerjaj ratios.  -> looks like da so rates independent of u v tem rezimu za velik n\_k, torej lah sam n(s) plotas~~
 
 
+
+
+
+Sestanek 25. 11. 
+
+* \-T-fon=0, exp(-delta /Tfon) ratio lah gre proti ena, T\_fot hot (BEC)
+* \-m vs T:\_foton za razlicne kopeli (prod bath included) (BEC)
+* \-length gauge H\_egamma za cavity
+* \-fix vse ostalo, tune omega\_inf za SPP, da dobis mofgoce BEC rep. 
+* \-ratio offdiag elementi rho:gg' / sig\_gg' 423
 
