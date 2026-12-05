@@ -8,7 +8,7 @@ import numpy as np
 from scipy.special import expit
 from types import SimpleNamespace
 
-from EI_refactor.EI_ness import model as M
+from EI_ness import model as M
 
 def therm(de, t):
     """Omega N(Omega) for Omega = E_dest - E_src: absorption w N(w), emission w (1 + N(w))."""

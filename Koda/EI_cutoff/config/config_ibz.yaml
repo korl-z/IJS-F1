@@ -61,11 +61,11 @@ open_system:
         amp: 1.0e6
         dip: 0.0
         cs: 3945.0
-        w0: 0.08
-        gam: 0.005
+        w0: 0.16
+        gam: 0.05
 
       - kind: phonon
-        amp: 0.001432046318  #1.43 time 1e-7 za comparable rates
+        amp: 0.0008949101170568562  #1.43 times 1e-7 za comparable rates
         dip: 0.0        # fononi nimajo offdiag clenov
         ta_prime: -1.0    # t'_a
         tb_prime: 1.0      # t'_b

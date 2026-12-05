@@ -33,7 +33,7 @@ def equilibrium(s, w, gap, ta, tb, v, t, d=1.0, m=-0.99):
         nq = expit(-(e - mu) / t)
         dt = v * np.sum(w * u * vv * (nq[1] - nq[0]))
         mt = np.sum(w * (u**2 - vv**2) * (nq[0] - nq[1]))
-        if abs(dt - d) + abs(mt - m) < 1e-4:
+        if abs(dt - d) + abs(mt - m) < 1e-6:
             break
         d, m = d + 0.5 * (dt - d), m + 0.5 * (mt - m)
         pbar.set_postfix(d=f"{d:.5f}", m=f"{m:.5f}")
@@ -61,14 +61,14 @@ def tc(s, w, gap, ta, tb, v, lo=1e-3, hi=3.0, eps=1e-7):
                 break
             m = 0.5 * (m + mt)
         return v * np.sum(w * u * vv * (nq[1] - nq[0])) / eps, m
-    for _ in tqdm(range(30)):
+    for _ in tqdm(range(400)):
         tm = np.sqrt(lo * hi)
         x, m = chi(tm, m)
         lo, hi = (tm, hi) if x > 1 else (lo, tm)
     return np.sqrt(lo * hi)
  
 
-def maps(nk, it, ia, ja, sf, zs, sw, path):
+def maps(nk, it, ia, ja, sf, zs, sw, path, lbs):
     """Unfold IBZ values to the full BZ by C4v and plot Gamma_ph, Gamma_gamma and their ratio."""
     h = nk // 2
     fa, fb = np.minimum(ia, nk - ia), np.minimum(ja, nk - ja)  # mirrors fold to 0..h
@@ -78,7 +78,6 @@ def maps(nk, it, ia, ja, sf, zs, sw, path):
     idx = lut[key]  # full grid point -> position in it
     q = np.linspace(-1, 1, nk, endpoint=False)
     sg = sf.reshape(nk, nk)
-    lbs = (r"$\Gamma_{\mathrm{ph}}$", r"$\Gamma_{\gamma}$", r"$\Gamma_\gamma/\Gamma_{\mathrm{ph}}$")
     fig, axs = plt.subplots(1, 3, figsize=(3.47412, 0.45 * 3.47412), sharey=True)
     for ax, z, lb in zip(axs, zs, lbs):
         zm = z[idx].reshape(nk, nk)
@@ -103,9 +102,9 @@ def maps(nk, it, ia, ja, sf, zs, sw, path):
 # smin=1.25, smax=1.9 za bcs primer
 # smin=1.7, smax=2.0 za BEC
 
-def run(nk=80, smin=1.7, smax=2.0,  t1=0.8, t2=0.2, gap=4.0, ta=1.0, tb=-1.0, v=4.1,
+def run(nk=200, smin=1.7, smax=2.0, t1=0.8, t2=0.0001, gap=4.0, ta=1.0, tb=-1.0, v=4.1,
         amp_ph=1 / (2 * 598.0 * 200) * 137 / 4 / 0.1, tpa=-1.0, tpb=1.0, cs=0.026, gam_ph=0.05, qd=np.sqrt(4 * np.pi),
-        w0=0.15, gam_ga=0.05, c=3945.0, amp_ga=1.0, path="rates_xi_BEC.pdf"):
+        w0=0.15, gam_ga=0.05, c=3945.0, amp_ga=1.0, path="FP_phon_rate_ratios_BEC0p8_strong.pdf"):
     # IBZ 0 <= ky <= kx <= pi
     k = np.linspace(-np.pi, np.pi, nk, endpoint=False) #full grid
     kx, ky = (a.ravel() for a in np.meshgrid(k, k, indexing="ij")) 
@@ -118,7 +117,8 @@ def run(nk=80, smin=1.7, smax=2.0,  t1=0.8, t2=0.2, gap=4.0, ta=1.0, tb=-1.0, v=
     print(t_c)
     print(t_c * 0.1 /(8.617 * 1e-5))
 
-    d, m = equilibrium(sf, wf, gap, ta, tb, v, t=t2 * t_c)
+    d, m = equilibrium(sf, wf, gap, ta, tb, v, t=t1 * t_c)
+    d0, _ = equilibrium(sf, wf, gap, ta, tb, v, t=1e-3 * t_c)
 
     xf, ef, uf, vf = mf(sf, gap, ta, tb, v, d, m)
     af, bf = np.concatenate((uf, vf)), np.concatenate((-vf, uf))  # alpha, beta coefficients
@@ -127,7 +127,7 @@ def run(nk=80, smin=1.7, smax=2.0,  t1=0.8, t2=0.2, gap=4.0, ta=1.0, tb=-1.0, v=
 
     it = np.flatnonzero(tri)  # alpha targets: all IBZ states (maps), window below (xi plot)
     win = (sf[it] >= smin) & (sf[it] <= smax)
-    gph, gpi, gph2, gpi2 = np.zeros(it.size), np.zeros(it.size), np.zeros(it.size), np.zeros(it.size)
+    gaa, gab, gaa2, gab2 = (np.zeros(it.size) for _ in range(4))   # intra / inter, exact and vtx2 vertex
     for c0 in range(0, it.size, 64):  # out rate of alpha_k to all 2N states
         i = it[c0:c0 + 64, None]
         qx = np.mod(kxa[None] - kx[i] + np.pi, 2 * np.pi) - np.pi
@@ -137,33 +137,21 @@ def run(nk=80, smin=1.7, smax=2.0,  t1=0.8, t2=0.2, gap=4.0, ta=1.0, tb=-1.0, v=
         de = eall[None] - ef[0, i]  # E_dest - E_alpha_k
         wa = np.abs(de)
         c1 = 2 * (tpa * uf[i] * af[None] + tpb * (-vf[i]) * bf[None])
-
         vtx1 = (np.sin(kxa[None]) - np.sin(kx[i])) ** 2 + (np.sin(kya[None]) - np.sin(ky[i])) ** 2
-        # vtx2 = 4 - 2 * (np.cos(qx) + np.cos(qy)) - 0.5 * ((np.cos(kxa[None]) + np.cos(kya[None])) - (np.cos(kx[i]) + np.cos(ky[i]))) ** 2
-        vtx2 = 4 - ((np.cos(kxa[None]) + np.cos(kya[None])) * (np.cos(kx[i]) + np.cos(ky[i])) -  np.sqrt((4 -(np.cos(kxa[None]) + np.cos(kya[None]))**2) *(4 - (np.cos(kx[i]) + np.cos(ky[i]))**2) )) - 0.5 * ((np.cos(kxa[None]) + np.cos(kya[None])) - (np.cos(kx[i]) + np.cos(ky[i]))) ** 2 
-        vtx2 = 0.5 * vtx2
-
+        s1, s2 = np.cos(kxa[None]) + np.cos(kya[None]), np.cos(kx[i]) + np.cos(ky[i])
+        vtx2 = 0.5 * (4 - (s1 * s2 - np.sqrt((4 - s1**2) * (4 - s2**2))) - 0.5 * (s1 - s2) ** 2)
         d1, d2 = (wa - om) ** 2 + gam_ph**2, (wa + om) ** 2 + gam_ph**2
         sp = 8 * gam_ph * wa * om / (d1 * d2)
         nb = bose(wa, t2 * t_c)
         bfac = np.where(de > 0, sp * nb, sp * (1 + nb))  # absorption up, emission down
         bfac = np.where(wa < 1e-12, 8 * gam_ph * om * t2 * t_c / (om**2 + gam_ph**2) ** 2, bfac)
-
         r = amp_ph * c1**2 * vtx1 / om * bfac * (q <= qd) / kx.size
         r2 = amp_ph * c1**2 * vtx2 / om * bfac * (q <= qd) / kx.size
-
         r[np.arange(i.size), i[:, 0]] = 0.0  # no self term
-        r2[np.arange(i.size), i[:, 0]] = 0.0  # no self term
-
-        
-        gph[c0:c0 + 64] = r.sum(2)
-        gph2[c0:c0 + 64] = r2.sum(2)
-
-        gpi[c0:c0 + 64] = r[:, kx.size:].sum(1)  # alpha -> beta part
-        gpi2[c0:c0 + 64] = r2[:, kx.size:].sum(1)  # alpha -> beta part
-
-        gph = gph - gpi
-
+        r2[np.arange(i.size), i[:, 0]] = 0.0
+        sl = slice(c0, c0 + i.size)
+        gaa[sl], gab[sl] = r[:, :kx.size].sum(1), r[:, kx.size:].sum(1)      # alpha -> alpha, alpha -> beta
+        gaa2[sl], gab2[sl] = r2[:, :kx.size].sum(1), r2[:, kx.size:].sum(1)
 
     # photons, analytic k diagonal rate out of alpha_k (emission alpha -> beta)
     om = ef[0, it] - ef[1, it]
@@ -175,51 +163,73 @@ def run(nk=80, smin=1.7, smax=2.0,  t1=0.8, t2=0.2, gap=4.0, ta=1.0, tb=-1.0, v=
     gga1 = jj1 * (1 + bose(om, t1 * t_c))
     gga2 = jj2 * (1 + bose(om, t1 * t_c))
 
-    rat = np.where(gph > 0, gga1 / np.maximum(gph, 1e-300), 0.0)
-    maps(nk, it, ia, ja, sf, (gph, gga1, rat), (smin, smax), path.replace(".pdf", "_bz.pdf"))
-    x, gph, gpi, gga1, gga2, gph2, gpi2 = xf[it][win], gph[win], gpi[win], gga1[win], gga2[win], gph2[win], gpi2[win]
-    x = x / d
+    # multiplicity of each IBZ point in the full grid (weights of the shell averages)
+    h = nk // 2
+    fa, fb = np.minimum(ia, nk - ia), np.minimum(ja, nk - ja)
+    key = np.maximum(fa, fb) * (h + 1) + np.minimum(fa, fb)
+    lut = np.full((h + 1) ** 2, -1)
+    lut[key[it]] = np.arange(it.size)
+    mul = np.bincount(lut[key], minlength=it.size).astype(float)
+
+    maps(nk, it, ia, ja, sf, (gab, gga1, gga1 / np.maximum(gab, 1e-300)), (smin, smax),
+         path.replace(".pdf", "_bz.pdf"),
+         (r"$\Gamma_{\mathrm{ph}}^{\alpha\to\beta}$", r"$\Gamma_{\gamma}$", r"$\Gamma_\gamma/\Gamma_{\mathrm{ph}}^{\alpha\to\beta}$"))
+
+    x = xf[it][win] / d0
+    ww = mul[win]
+    z = dict(aa=gaa[win], ab=gab[win], ga=gga1[win], aa2=gaa2[win], ab2=gab2[win], ga2=gga2[win])
     cl = plt.cm.Set1.colors
-    fig, (ax, bx) = plt.subplots(2, 1, sharex=True, figsize=(3.47412, 1.1 * 3.47412))
-    ax.scatter(x, gph, alpha = 0.8, s=1, color=cl[0], label=r"$\Gamma_{\mathrm{ph}}$")
-    ax.scatter(x, gpi, alpha = 0.8, s=1, color=cl[2], label=r"$\Gamma_{\mathrm{ph}}^{\alpha\to\beta}$")
-    # ax.scatter(x, gph2,alpha = 1,  s=1, color=cl[4], label=r"$\Gamma_{\mathrm{ph}}$ (approx)")
-    # ax.scatter(x, gpi2,alpha = 1,  s=1, color=cl[6], label=r"$\Gamma_{\mathrm{ph}}^{\alpha\to\beta}$ (approx)")
-    ax.scatter(x, gga1,alpha = 0.8,  s=1, color=cl[1], label=r"$\Gamma_{\gamma}$")
-    # ax.scatter(x, gga2,alpha = 1 ,  s=1, color=cl[3], label=r"$\Gamma_{\gamma}$ (approx.)")
+
+    def shell(y, nb=100):
+        """Shell average of y in xi bins, weighted by the multiplicity (n = n(s) approximation)."""
+        ed = np.linspace(x.min(), x.max(), nb + 1)
+        ib = np.clip(np.digitize(x, ed) - 1, 0, nb - 1)
+        cw = np.bincount(ib, ww, nb)
+        k = cw > 0
+        return 0.5 * (ed[1:] + ed[:-1])[k], (np.bincount(ib, ww * y, nb) / np.where(k, cw, 1))[k]
+
+    # rates: scatter = k resolved, solid = shell average, dashed = shell average with s only vertices
+    fig, (ax, bx) = plt.subplots(2, 1, figsize=(3.47412, 0.9 * 3.47412), sharex=True)
+    for key_, key2, c, lb in (("aa", "aa2", cl[0], r"$\Gamma_{\mathrm{ph}}^{\alpha\to\alpha}$"),
+                              ("ab", "ab2", cl[2], r"$\Gamma_{\mathrm{ph}}^{\alpha\to\beta}$"),
+                              ("ga", "ga2", cl[1], r"$\Gamma_{\gamma}^{\alpha\to\beta}$")):
+        ax.scatter(x, z[key_], s=1, alpha=0.4, color=c, label=lb)
+        ax.plot(*shell(z[key_]), "-", color=c, lw=0.9)
+        # ax.plot(*shell(z[key2]), "-", color=c, lw=0.9)
     ax.set_yscale("log")
+    # ax.set_xlabel(r"$\xi/\Delta$")
     ax.set_ylabel(r"$\Gamma\ [t_a/\hbar]$")
-    bx.scatter(x, gga1 / gph,  alpha = 0.8 , s=1, color=cl[3], label=r"$\Gamma_\gamma/\Gamma_{\mathrm{ph}}$")
-    # bx.scatter(x, gga2 / gph2, alpha = 1,  s=1, color=cl[6], label=r"$\Gamma_\gamma/\Gamma_{\mathrm{ph}}$ (approx.)")
-    # # xi model (solid) and xi = 0 expansion (dashed), anchored at xi = 0
-    # xm, mph, mpi, mga = xi_model(d, m, smin, smax, t1 * t_c, t2 * t_c, gap, ta, tb, v, amp_ph, tpa, tpb,
-    #                              cs, qd, gam_ph, w0, gam_ga, c, amp_ga)
-    # o = np.argsort(xm)
-    # xm, mph, mpi, mga = xm[o], mph[o], mpi[o], mga[o]
-    # lph, lga = local(xm, d, t2 * t_c, (np.interp(0, xm, mph), np.interp(0, xm, mga)))
-    # for y, cc in ((mph, cl[0]), (mpi, cl[2]), (mga, cl[1])):
-    #     ax.plot(xm, y, color=cc, lw=0.8)
-    # ax.plot(xm, lph, "--", color=cl[0], lw=0.8)
-    # ax.plot(xm, lga, "--", color=cl[1], lw=0.8)
-    # bx.plot(xm, mga / mph, color=cl[3], lw=0.8, label=r"$\xi$ model")
-    # bx.plot(xm, lga / lph, "--", color=cl[3], lw=0.8, label=r"$\xi\to0$")
-    # bx.set_yscale("log")
-    bx.set_xlabel(r"$\xi / \Delta_0$")
-    bx.set_ylabel(r"$\Gamma_\gamma/\Gamma_{\mathrm{ph}}$")
-    pos = lambda *z: np.concatenate([q[q > 0] for q in z])
-    for a, z in ((ax, pos(gph, gpi, gga1, gga2, gph2, gpi2)), (bx, pos(gga1 / gph, gga2 / gph2))):
-        a.set_ylim(max(1.0e-16, 0.5 * z.min()), 2.0 * z.max())  # log autoscale of scatter is unreliable
-        a.set_xlim(x.min(), x.max())
-        a.grid(alpha=0.3)
-        a.legend(markerscale=4, fontsize=6)
-        a.tick_params(which="both", direction="in")
+    pz = np.concatenate([z[k][z[k] > 0] for k in ("aa", "ab", "ga")])
+    ax.set_ylim(max(1e-16, 0.5 * pz.min()), 2.0 * pz.max())
+    ax.set_xlim(x.min(), x.max())
+    ax.grid(alpha=0.3)
+    ax.legend(markerscale=4, fontsize=6, loc=4)
+    ax.tick_params(which="both", direction="in")
     plt.tight_layout()
-    # FIG_PATH = "/home/kzeleznikar/IJS-F1/Notes/latex/figures/"
-    # fig.savefig(FIG_PATH + path, bbox_inches="tight")
-    plt.show()
-    print(f"d = {d:.5f}, m = {m:.5f}, N_targets = {it.size}, "
-          f"median ratio = {np.median(gga1 / gph):.2e}")
-    return x, gph, gpi, gga1, gga2, gph2, gpi2
+
+    # ratios: photons over phonon interband and over phonon intraband
+    # fig, bx = plt.subplots(figsize=(3.47412, 0.75 * 3.47412))
+    for num, den, c, lb in (("ga", "ab", cl[3], r"$\Gamma_\gamma/\Gamma_{\mathrm{ph}}^{\alpha\to\beta}$"),
+                            ("ga", "aa", cl[4], r"$\Gamma_\gamma/\Gamma_{\mathrm{ph}}^{\alpha\to\alpha}$")):
+        rr = z[num] / np.maximum(z[den], 1e-300)
+        bx.scatter(x, rr, s=1, alpha=0.4, color=c, label=lb)
+        xs, yn = shell(z[num])
+        bx.plot(xs, yn / shell(z[den])[1], "-", color=c, lw=0.9)
+        # bx.plot(xs, shell(z[num + "2"])[1] / shell(z[den + "2"])[1], "-", color=c, lw=0.9)
+    bx.set_yscale("log")
+    bx.set_xlabel(r"$\xi/\Delta_0$")
+    bx.set_ylabel(r"$\Gamma_\gamma/\Gamma_{\mathrm{ph}}$")
+    bx.set_xlim(x.min(), x.max())
+    bx.grid(alpha=0.3)
+    bx.legend(markerscale=4, fontsize=6, loc=4)
+    bx.tick_params(which="both", direction="in")
+    bx.set_ylim(max(1e-15, 0.5 * pz.min()), 2.0 * pz.max())
+    plt.tight_layout()
+    plt.savefig(path, bbox_inches="tight")
+    # plt.show()
+    print(f"d = {d:.5f}, m = {m:.5f}, N_targets = {it.size}, median ratios: "
+          f"gamma/inter = {np.median(z['ga'] / z['ab']):.2e}, gamma/intra = {np.median(z['ga'] / z['aa']):.2e}")
+    return x, z
 
 
 if __name__ == "__main__":
