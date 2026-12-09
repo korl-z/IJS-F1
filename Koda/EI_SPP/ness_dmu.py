@@ -21,7 +21,6 @@ import matplotlib.pyplot as plt
 from scipy.optimize import brentq, root
 from scipy.special import expit
 
-# sys.path.insert(0, "path/to/Koda/src")       # folder that contains EI_ness
 import EI_ness
 from EI_ness import model as M, baths as B
 
@@ -29,13 +28,10 @@ if "EI_refactor" not in sys.modules:              # cpu/rates.py imports EI_refa
     pkg = types.ModuleType("EI_refactor")
     pkg.EI_ness = EI_ness
     sys.modules["EI_refactor"], sys.modules["EI_refactor.EI_ness"] = pkg, EI_ness
-R = importlib.import_module("EI_ness.cpu.rates")          # module, not the function cpu.rates
-SV = importlib.import_module("EI_ness.cpu.solvers")
+R = importlib.import_module("EI_ness.gpu.rates")          # module, not the function cpu.rates
+SV = importlib.import_module("EI_ness.gpu.solvers")
 
-try:
-    SET1_LIST
-except NameError:
-    SET1_LIST = plt.get_cmap("Set1").colors
+from utils.cosmetics import SET1_LIST
 
 # ---------- parameters ----------
 G, V = 2.0, 7.8
@@ -49,7 +45,7 @@ FR = 1.0 / (EPS_INF + EPS_D) - 1.0 / (EPS_0 + EPS_D)
 M_ION, CS, GPH, TPA, TPB = 200.0, 0.026, 0.01, 1.0, -1.0  # phonons (T2)
 KAP, WC, ORB = np.array(((1.0e-1, 2.0e-1), (2.0e-1, 1.0e-1))), np.inf, None
 T2F = 0.2                                                 # T2 / Tc
-t1n = np.geomspace(0.5, 100.0, 12)                        # T1 / Tc
+t1n = np.geomspace(0.5, 20.0, 30)                        # T1 / Tc
 
 md = M.Model(G, TA, TB, V)
 g = M.sgrid(NS, NF)
@@ -128,9 +124,9 @@ def both(f, t1, t2):
 combos = {
     "SPP + ph": (lambda t1, t2: [B.Chord(t2, CS, GPH, A_PH, TPA, TPB)],
                  lambda t1, t2: (lambda st, dmu: spp_rates(st, dmu, t1)), "B"),
-    "FP + ph": (lambda t1, t2: [B.Cavity(t1, W0, GAM_GA, c=C, amp=A_GA),
-                                B.Chord(t2, CS, GPH, A_PH, TPA, TPB)],
-                lambda t1, t2: None, "A"),
+    # "FP + ph": (lambda t1, t2: [B.Cavity(t1, W0, GAM_GA, c=C, amp=A_GA),
+    #                             B.Chord(t2, CS, GPH, A_PH, TPA, TPB)],
+    #             lambda t1, t2: None, "A"),
     "product": (lambda t1, t2: [], lambda t1, t2: both(lead_rates, t1, t2), "B"),
 }
 
@@ -221,14 +217,15 @@ for k, (mk, xk, mode) in combos.items():
     for i, f1 in enumerate(t1n):
         r = ness(mk(f1 * tc, t2), xk(f1 * tc, t2), mode, x, t2, mfix)
         out.append(r)
-        x = (max(r.d, 0.05 * D0), r.m, r.dmu)
+        if r.ok:
+            x = (max(r.d, 0.05 * D0), r.m, r.dmu)
         print(f"{k:9s} T1/Tc = {f1:7.2f}: d/D0 = {r.d / D0:.3f}, m = {r.m:+.3f}, dmu = {r.dmu:+.3f}, ok = {r.ok}")
+
     sw[k] = (np.array([r.d / D0 for r in out]), np.array([r.m for r in out]))
     dm[k] = np.array([r.dmu for r in out])   # normal states (B, lock): split read off the band edges
     j = min(range(len(out))[::-1], key=lambda i: abs(out[i].m - MS))   # nearest m*, ties: largest T1
     res[k] = (t1n[j], out[j])
-np.savez("ness_dmu.npz", t1n=t1n, **{f"{k}_{q}": v for k, (a, b) in sw.items() for q, v in (("d", a), ("m", b))},
-         **{f"{k}_dmu": v for k, v in dm.items()})
+
 
 # ---------- plots ----------
 fig, ax = plt.subplots(figsize=(3.47412, 0.6 * 3.47412))
@@ -251,7 +248,6 @@ ax.tick_params(which="both", direction="in")
 ax.legend(bbox_to_anchor=(0, 1.02, 1, 0.2), loc="lower left", mode="expand",
           borderaxespad=0, ncol=1, fontsize=6)
 plt.tight_layout()
-plt.savefig("dmu_n_ab.png", dpi=200, bbox_inches="tight")
 plt.show()
 
 fig, (ax1, ax2) = plt.subplots(2, 1, figsize=(3.47412, 1.1 * 3.47412), sharex=True)
@@ -272,7 +268,6 @@ for ax in (ax1, ax2):
 ax1.legend(fontsize=7)
 ax2.legend(fontsize=7)
 plt.tight_layout()
-plt.savefig("dmu_Delta_m.png", dpi=200, bbox_inches="tight")
 plt.show()
 
 fig, ax = plt.subplots(figsize=(3.47412, 0.6 * 3.47412))   # the new unknown
@@ -286,5 +281,4 @@ ax.grid(alpha=0.3)
 ax.tick_params(which="both", direction="in")
 ax.legend(fontsize=7)
 plt.tight_layout()
-plt.savefig("dmu_dmu.png", dpi=200, bbox_inches="tight")
 plt.show()
