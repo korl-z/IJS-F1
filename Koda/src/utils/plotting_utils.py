@@ -754,21 +754,49 @@ def plot_multi(
     return p.fig, p.ax
 
 
+# def plot_cmap(
+#     x, y, z, label, cmap=cmaps.lipari, norm=None,
+#     pt=None, name=None, xlabel=r"$T_1/T_c$", ylabel=r"$T_2/T_c$", save_path=False
+# ):
+#     pt = Plotter() if pt is None else pt
+
+#     with pt.figure(name=name, h=0.85) as p:
+#         im = color_map(p.ax, x, y, z, cmap=cmap, norm=norm)
+#         p.colorbar(im, label, ax=p.ax)
+#         format_ax(p.ax, x=x, xlabel=xlabel, ylabel=ylabel, grid=False)
+
+#     if save_path is not None: 
+#         p.fig.savefig(Path(save_path), bbox_inches="tight")
+#     return p.fig, p.ax
+
+def log_edges(x):
+    """cell edges for log-spaced centres x: geometric midpoints, ends mirrored"""
+    x = np.asarray(x)
+    e = np.sqrt(x[:-1] * x[1:])
+    return np.r_[x[0] ** 2 / e[0], e, x[-1] ** 2 / e[-1]]
+
+def lin_edges(y):
+    """cell edges for linearly spaced centres y: midpoints, ends mirrored"""
+    y = np.asarray(y)
+    e = 0.5 * (y[:-1] + y[1:])
+    return np.r_[2.0 * y[0] - e[0], e, 2.0 * y[-1] - e[-1]]
+
 def plot_cmap(
     x, y, z, label, cmap=cmaps.lipari, norm=None,
-    pt=None, name=None, xlabel=r"$T_1/T_c$", ylabel=r"$T_2/T_c$", save_path=False
+    pt=None, name=None, xlabel=r"$T_1/T_c$", ylabel=r"$T_2/T_c$", save_path=False, logx=False,
 ):
     pt = Plotter() if pt is None else pt
 
     with pt.figure(name=name, h=0.85) as p:
-        im = color_map(p.ax, x, y, z, cmap=cmap, norm=norm)
+        im = color_map(p.ax, log_edges(x) if logx else x, lin_edges(y) if logx else y, z, cmap=cmap, norm=norm)
+        if logx:
+            p.ax.set_xscale("log")
         p.colorbar(im, label, ax=p.ax)
         format_ax(p.ax, x=x, xlabel=xlabel, ylabel=ylabel, grid=False)
 
-    if save_path is not None: 
+    if save_path:
         p.fig.savefig(Path(save_path), bbox_inches="tight")
     return p.fig, p.ax
-
 
 def plot_sweep_panels(
     x, ys, par, ylabels, pt=None, name=None,
